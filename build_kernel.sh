@@ -118,8 +118,6 @@ build_with_kleaf() {
     printf '\n'
     "${bazel_cmd[@]}"
 
-    verify_config "$DIST_DIR/.config"
-
     local image
     if ! image="$(find_kernel_image "$DIST_DIR")"; then
         echo "ERROR: No Image/Image.gz/Image.gz-dtb found in $DIST_DIR" >&2
@@ -127,6 +125,13 @@ build_with_kleaf() {
         find "$DIST_DIR" -maxdepth 2 -type f -print >&2 || true
         exit 1
     fi
+
+    if [ ! -f "$DIST_DIR/.config" ] && [ -f "$KERNEL_DIR/scripts/extract-ikconfig" ]; then
+        echo "Extracting embedded config from $image..."
+        sh "$KERNEL_DIR/scripts/extract-ikconfig" "$image" > "$DIST_DIR/.config"
+    fi
+
+    verify_config "$DIST_DIR/.config"
 
     write_image_env "$image"
 }

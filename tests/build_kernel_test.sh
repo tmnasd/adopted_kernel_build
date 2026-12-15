@@ -27,7 +27,9 @@ cat > "$FIXTURE/tools/bazel" <<'EOF'
 printf '%s\n' "$*" >> bazel-calls
 if [[ "$1" == run ]]; then
     mkdir -p dist
-    cp common/arch/arm64/configs/test_defconfig dist/.config
+    if [[ "${OMIT_DIST_CONFIG:-false}" != true ]]; then
+        cp common/arch/arm64/configs/test_defconfig dist/.config
+    fi
     echo image > dist/Image
 fi
 EOF
@@ -48,6 +50,16 @@ grep -qx 'build --nobuild //common:kernel_aarch64_dist' ../bazel-calls
 test ! -d ../dist
 BUILD_WITH_BAZEL=true bash build_kernel.sh test_defconfig test false
 test -s ../dist/Image
+
+mkdir -p scripts
+cat > scripts/extract-ikconfig <<'EOF'
+#!/bin/bash
+cat "$(dirname "$0")/../arch/arm64/configs/test_defconfig"
+EOF
+OMIT_DIST_CONFIG=true BUILD_WITH_BAZEL=true bash build_kernel.sh test_defconfig test false
+test -s ../dist/.config
+test -s ../dist/Image
+
 sed -i '/CONFIG_KSU=/d' arch/arm64/configs/test_defconfig
 BUILD_WITH_BAZEL=true bash build_kernel.sh test_defconfig test false > ../invalid-config.log 2>&1 && exit 1
 grep -q 'Requested CONFIG_KSU=y missing' ../invalid-config.log
